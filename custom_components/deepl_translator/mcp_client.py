@@ -201,7 +201,7 @@ class DeepLMcpBackend:
                     )
                 except ValueError as err:
                     raise DeepLError(f"DeepL's MCP server answered unexpectedly: {err}") from err
-        except asyncio.TimeoutError as err:
+        except TimeoutError as err:
             raise DeepLConnectionError("Timed out while talking to DeepL") from err
         except aiohttp.ClientError as err:
             raise DeepLConnectionError(f"Cannot reach DeepL: {err}") from err
