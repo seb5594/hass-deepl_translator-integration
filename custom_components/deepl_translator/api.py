@@ -303,7 +303,7 @@ class DeepLClient:
                     else:
                         await _raise_for_status(response)
                         return await response.json() if expect_json else await response.read()
-            except TimeoutError as err:
+            except (asyncio.TimeoutError, TimeoutError) as err:
                 raise DeepLConnectionError("Timed out while talking to DeepL") from err
             except aiohttp.ClientError as err:
                 raise DeepLConnectionError(f"Cannot reach DeepL: {err}") from err

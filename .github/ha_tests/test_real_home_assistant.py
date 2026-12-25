@@ -567,10 +567,18 @@ async def test_client_gives_up_after_repeated_overload():
     assert [item.args[0] for item in sleep.await_args_list] == [1, 2]  # 1 s, then 2 s
 
 
-async def test_client_turns_timeouts_into_connection_errors(hass, aioclient_mock):
+@pytest.mark.parametrize("timeout_error", [asyncio.TimeoutError, TimeoutError])
+async def test_client_turns_timeouts_into_connection_errors(hass, aioclient_mock, timeout_error):
     client = DeepLClient(async_get_clientsession(hass), API_KEY, "test")
-    aioclient_mock.get(f"{BASE}/v2/usage", exc=asyncio.TimeoutError)
+    aioclient_mock.get(f"{BASE}/v2/usage", exc=timeout_error)
     with pytest.raises(DeepLError, match="Timed out"):
+        await client.async_get_usage()
+
+
+async def test_client_preserves_cancellation(hass, aioclient_mock):
+    client = DeepLClient(async_get_clientsession(hass), API_KEY, "test")
+    aioclient_mock.get(f"{BASE}/v2/usage", exc=asyncio.CancelledError)
+    with pytest.raises(asyncio.CancelledError):
         await client.async_get_usage()
 
 
