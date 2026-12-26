@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.26
+
+- Handle both asyncio and built-in timeouts on older Python versions in the REST client and OAuth/MCP transport, while preserving cancellation and existing connection-error behavior.
+
 ## 2026.11.20
 
 - Publish the first build of the day without a build suffix. Later builds use .1, .2, and so on.
