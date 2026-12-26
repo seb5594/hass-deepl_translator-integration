@@ -68,7 +68,7 @@ async def _get_json(session: aiohttp.ClientSession, url: str) -> dict[str, Any]:
             if response.status >= 400:
                 raise DeepLOAuthError(f"{url} answered with HTTP {response.status}")
             payload = await response.json(content_type=None)
-    except TimeoutError as err:
+    except (asyncio.TimeoutError, TimeoutError) as err:
         raise DeepLConnectionError("Timed out while talking to DeepL") from err
     except aiohttp.ClientError as err:
         raise DeepLConnectionError(f"Cannot reach DeepL: {err}") from err
@@ -92,7 +92,7 @@ async def async_discover(session: aiohttp.ClientSession, mcp_url: str = MCP_URL)
                     protocol.resource_metadata_url(response.headers.get("WWW-Authenticate"))
                     or metadata_url
                 )
-    except TimeoutError as err:
+    except (asyncio.TimeoutError, TimeoutError) as err:
         raise DeepLConnectionError("Timed out while talking to DeepL") from err
     except aiohttp.ClientError as err:
         raise DeepLConnectionError(f"Cannot reach DeepL: {err}") from err
@@ -130,7 +130,7 @@ async def async_register_client(
                 raise DeepLOAuthError(
                     f"DeepL refused the client registration (HTTP {response.status}) {reason}".strip()
                 )
-    except TimeoutError as err:
+    except (asyncio.TimeoutError, TimeoutError) as err:
         raise DeepLConnectionError("Timed out while talking to DeepL") from err
     except aiohttp.ClientError as err:
         raise DeepLConnectionError(f"Cannot reach DeepL: {err}") from err
@@ -231,7 +231,7 @@ async def async_create_oauth_backend(hass: HomeAssistant, entry: ConfigEntry) ->
             if err.status in (400, 401, 403):
                 raise DeepLAuthError("DeepL no longer accepts the sign-in") from err
             raise DeepLConnectionError(f"Cannot refresh the DeepL sign-in: {err}") from err
-        except (aiohttp.ClientError, TimeoutError) as err:
+        except (aiohttp.ClientError, asyncio.TimeoutError, TimeoutError) as err:
             raise DeepLConnectionError(f"Cannot refresh the DeepL sign-in: {err}") from err
         return oauth_session.token["access_token"]
 

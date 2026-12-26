@@ -25,6 +25,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry  # noqa
 
 from custom_components.deepl_translator.api import (  # noqa: E402
     DeepLClient,
+    DeepLConnectionError,
     DeepLError,
     Usage,
     split_into_batches,
@@ -973,6 +974,49 @@ async def test_oauth_token_is_refreshed_when_it_expires(hass, aioclient_mock):
     assert request["client_id"] == "client-1" and "client_secret" not in request
     assert entry.data["token"]["access_token"] == "fresh"
     assert entry.data["token"]["refresh_token"] == "refresh"  # kept when DeepL sends no new one
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (asyncio.TimeoutError, DeepLConnectionError),
+        (TimeoutError, DeepLConnectionError),
+        (asyncio.CancelledError, asyncio.CancelledError),
+    ],
+)
+@pytest.mark.parametrize("stage", ["mcp", "discover", "metadata", "register", "refresh"])
+async def test_oauth_and_mcp_timeout_paths(hass, aioclient_mock, error, expected, stage):
+    from custom_components.deepl_translator.oauth import (
+        OAuthEndpoints,
+        async_discover,
+        async_register_client,
+    )
+
+    session = async_get_clientsession(hass)
+    if stage == "mcp":
+        aioclient_mock.post(MCP_URL, exc=error)
+        backend = DeepLMcpBackend(session, static_token, "test")
+        operation = backend.async_connect()
+    elif stage == "discover":
+        aioclient_mock.post(MCP_URL, exc=error)
+        operation = async_discover(session)
+    elif stage == "metadata":
+        aioclient_mock.post(MCP_URL, status=401)
+        aioclient_mock.get(METADATA_URL, exc=error)
+        operation = async_discover(session)
+    elif stage == "register":
+        aioclient_mock.post(REGISTER_URL, exc=error)
+        operation = async_register_client(
+            session, OAuthEndpoints(AUTH_URL, TOKEN_URL, REGISTER_URL), MY_REDIRECT
+        )
+    else:
+        entry = oauth_entry(expires_in=-60)
+        entry.add_to_hass(hass)
+        aioclient_mock.post(TOKEN_URL, exc=error)
+        backend = await async_create_oauth_backend(hass, entry)
+        operation = backend._get_token()
+    with pytest.raises(expected):
+        await operation
 
 
 async def test_oauth_rejected_refresh_starts_reauth(hass, aioclient_mock):
